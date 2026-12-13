@@ -1,0 +1,308 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Trail Finder • Session review</title>
+<style>
+*{box-sizing:border-box}body{background:#070e19;color:#eef6ff;font:15px system-ui;margin:0}main{max-width:1280px;margin:auto;padding:24px}header,nav,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{padding-bottom:22px;border-bottom:1px solid #233041}b{font-size:21px;letter-spacing:-.7px}em{color:#65e6cd;font-style:normal}small,label,p{color:#a5b8cc;line-height:1.6}button,select,a{border:1px solid #2b4055;background:#122035;color:#e3f2ff;border-radius:9px;padding:10px 14px;font:inherit;cursor:pointer;text-decoration:none}button:hover,a:hover,.active{border-color:#65e6cd;color:#65e6cd}button:disabled{opacity:.45}button.primary{background:#75ead0;color:#052220;font-weight:650}section{background:#0c1727;border:1px solid #213249;border-radius:15px;padding:18px;min-width:0}#hero{padding:70px 6%;margin-top:32px;background:linear-gradient(90deg,#0b1729 25%,transparent),#09121f center right/auto 100% no-repeat}h1{font-size:clamp(36px,5vw,68px);line-height:1.04;letter-spacing:-.05em;margin:18px 0}h2{letter-spacing:-.04em;margin:12px 0}#grid{display:grid;grid-template-columns:240px 1fr 300px;gap:14px}#list{max-height:61vh;overflow:auto;margin-top:12px}#list button{width:100%;text-align:left;margin:3px 0;font-size:13px}canvas{width:100%;display:block;border-radius:9px;margin:12px auto;cursor:crosshair}#stats{margin:20px 0;font-size:16px}progress{accent-color:#65e6cd;width:100%}#info a{display:block;margin:8px 0;color:#7cead6}#file{overflow-wrap:anywhere}input[type=number]{width:88px;background:#08121f;border:1px solid #354760;color:white;padding:7px}#hero p{max-width:410px}#actions{margin-left:auto}#info button{margin:3px} @media(max-width:900px){#grid{grid-template-columns:1fr}#list{max-height:150px}#actions{margin:0}main{padding:12px}}
+</style>
+<main><header><svg width="44" height="40" viewBox="0 0 44 40" fill="none" stroke="#75ead0" stroke-width="1.7"><circle cx="22" cy="20" r="13"/><ellipse cx="22" cy="20" rx="22" ry="5" transform="rotate(-32 22 20)"/><circle cx="38" cy="9" r="2" fill="#75ead0"/></svg><b>Trail Finder</b><small>Local preview · 0.2</small><nav id="actions"><button id="sample">Try sample</button><button onclick="get('files').click()">Select files</button><button class="primary" onclick="get('folder').click()">Open folder</button></nav></header>
+<input id="folder" type=file webkitdirectory multiple hidden><input id="files" type=file multiple accept=".fit,.fits,.fts" hidden>
+<section id="hero"><em>DEEP SKY JOSH &nbsp; / &nbsp; TRAIL FINDER</em><h1>What crossed<br>your frame?</h1><p>Open a folder of FITS lights to scan for trails. Review each detection against the stars and check the sky position in Project Pluto.</p><button class=primary onclick="get('folder').click()">Choose a session</button> <button onclick="get('sample').click()">Scan simulated frames</button><p><small>Images stay on your computer. Opening a new session clears your review. Export your results first.</small></p></section>
+<div id="status" role=status></div><div id="work" hidden><div class=row id=stats><span id=count></span><button id=stop>Stop scan</button><button id=save style="margin-left:auto">Export JSON</button><progress id=bar></progress></div>
+<div id=grid><section><select id=filter><option>All frames</option><option>With trails</option><option>Skipped</option></select><div id=list></div></section>
+<section><div class=row><b id=title></b><label style="margin-left:auto"><input type=checkbox id=overlay checked> Trails</label></div><canvas id=sky></canvas><div class=row><button id=prev>←</button><button id=next>→</button><button id=mark>Mark trail</button><button id=remove>Dismiss</button></div><p id=help></p><small id=file></small></section>
+<section><em>TRAIL REVIEW</em><div id=info></div><div id=site><p>Observer latitude and longitude in degrees, east positive. Project Pluto receives these coordinates, time and sky position when you open a lookup.</p><label>Lat <input id=lat type=number min=-90 max=90 step=any></label> <label>Lon <input id=lon type=number min=-180 max=180 step=any></label><div id=links></div></div></section></div><p>Export before switching sessions or closing this tab. Automatic detections are provisional. Use Mark trail to add missed streaks.</p></div></main>
+<script id=core type=text/plain>
+function header(buf){
+ const cards=new TextDecoder('latin1').decode(buf.slice(0,262144)), h={}
+ for(let i=0;i<cards.length;i+=80){
+  const key=cards.slice(i,i+8).trim()
+  if(key==='END'){
+   h.offset=Math.ceil((i+80)/2880)*2880
+   if(+h.NAXIS!==2 || ![16,8,-32,32].includes(+h.BITPIX)||!(h.NAXIS1>0&&h.NAXIS2>0))throw Error('Unsupported FITS layout')
+   if(/dark|bias|flat/i.test(h.IMAGETYP||''))throw Error('Calibration frame')
+   return h
+  }
+  if(cards[i+8]==='=')h[key]=cards.slice(i+10,i+80).split('/')[0].replaceAll("'","").trim()
+ }
+ throw Error('Missing or oversized FITS header')
+}
+function reduce(h,buf){
+ const w=+h.NAXIS1,H=+h.NAXIS2,b=+h.BITPIX,size=Math.abs(b)/8
+ if(buf.byteLength<h.offset+w*H*size)throw Error('Incomplete image')
+ const step=Math.max(1,Math.max(Math.ceil(Math.max(w,H)/600),Math.round(Math.max(w,H)/512))), W=Math.floor(w/step),Y=Math.floor(H/step)
+ const pixels=new Float32Array(W*Y),v=new DataView(buf)
+ const read=({16:'getInt16',8:'getUint8',32:'getInt32','-32':'getFloat32'})[b]
+ for(let y=0;y<Y;y++)for(let x=0;x<W;x++){
+  let sum=0
+  for(let j=0;j<step;j++){
+   let p=h.offset+((y*step+j)*w+x*step)*size
+   for(let k=0;k<step;k++,p+=size)sum+=v[read](p)
+  }
+  pixels[(Y-1-y)*W+x]=(sum/(step*step)*Number(h.BSCALE||1)+Number(h.BZERO||0))||0
+ }
+ return {W,Y,step,pixels}
+}
+function detect({W,Y,pixels:a}){
+ const diff=new Float32Array(a.length),noise=[]
+ for(let y=5;y<Y-5;y++)for(let x=5;x<W-5;x++){
+  let i=y*W+x
+  diff[i]=a[i]-(a[i-4]+a[i+4]+a[i-W*4]+a[i+W*4])/4
+  if(i%37===0)noise.push(Math.abs(diff[i]))
+ }
+ noise.sort((a,b)=>a-b)
+ const threshold=Math.max(1e-15,noise[Math.floor(noise.length*.5)]*3.4)
+ const points=[]
+ for(let i=0;i<a.length;i++)if(diff[i]>threshold)points.push([i%W,Math.floor(i/W)])
+ const peaks=[]
+ for(let angle=0;angle<180;angle+=.5){
+  const c=Math.cos(angle*Math.PI/180),s=Math.sin(angle*Math.PI/180),votes=new Uint16Array(2048)
+  for(const [x,y] of points)votes[Math.round(x*c+y*s)+1024]++
+  let best=0,r=0
+  for(let j=1;j<2047;j++){
+   const count=votes[j-1]+votes[j]+votes[j+1]
+   if(count>best){best=count;r=j-1024}
+  }
+  peaks.push({best,c,s,r})
+ }
+ let lines=[]
+ for(const {c,s,r} of peaks.sort((a,b)=>b.best-a.best).slice(0,18)){
+  const bins=new Set()
+  for(const [x,y] of points)if(Math.abs(x*c+y*s-r)<1.6)bins.add(Math.floor((y*c-x*s)/5))
+  let start,last
+  for(const t of [...bins].sort((a,b)=>a-b).concat(Infinity)){
+   if(start===undefined||t-last>2){
+    if(last-start>=13 && Array.from({length:last-start+1},(_,j)=>bins.has(start+j)).filter(Boolean).length>=(last-start+1)*.91){
+     const ends=[start*5,last*5+5].map(k=>[Math.round(c*r-s*k),Math.round(s*r+c*k)])
+     if(!lines.some(line=>ends.every(([x,y])=>Math.abs(line.c*x+line.s*y-line.r)<10)))lines.push({c,s,r,ends})
+    }
+    start=t
+   }
+   last=t
+  }
+ }
+ return lines.slice(0,4).map(l=>l.ends)
+}
+</script><script>
+const get=id=>document.getElementById(id)
+function sampleFile(frame){
+ const side=512
+ const header={SIMPLE:'T',BITPIX:16,NAXIS:2,NAXIS1:side,NAXIS2:side,OBJECT:"'Simulation'",EXPTIME:30,'DATE-OBS':"'2025-01-01T00:0"+frame+":00'"}
+ const cards=Object.entries(header).map(([k,v])=>k.padEnd(8)+'= '+String(v).padStart(20)).map(s=>s.padEnd(80))
+ const bytes=new Uint8Array(Math.ceil((2880+side*side*2)/2880)*2880)
+ bytes.set(new TextEncoder().encode((cards.join('')+'END').padEnd(2880)))
+ const image=new DataView(bytes.buffer,2880)
+ let seed=53
+ function random(){
+  seed=(1664525*seed+1013904223)>>>0
+  return seed/4294967296
+ }
+ for(let y=0;y<side;y++)for(let x=0;x<side;x++){
+  const star=random()<.005?2000*random():0
+  const trail=frame===2&&Math.abs(y-.64*x-83)<1.3?160:0
+  image.setInt16(2*(y*side+x),1000+random()*14+star+trail)
+ }
+ return new File([bytes],'Simulation_000'+frame+'.fit')
+}
+const workerURL=URL.createObjectURL(new Blob([get('core').textContent+`
+onmessage=async({data:{file,index,stage}})=>{
+ try{
+ if(file.size>268435456)throw Error('File exceeds 256 MiB')
+ if(stage==='header')postMessage({index,h:header(await file.slice(0,262144).arrayBuffer())})
+ else{
+ if(file.size>268435456)throw Error('File exceeds 256 MiB')
+ const buf=await file.arrayBuffer(),d=reduce(header(buf),buf)
+ if(stage==='scan')postMessage({index,lines:detect(d)})
+ else postMessage({index,d},[d.pixels.buffer])
+ }
+ }catch(e){postMessage({index,error:e.message})}
+}`],{type:'text/javascript'}))
+const canvas=get('sky'),ctx=canvas.getContext('2d')
+let rows=[],current,selected=0,points=null,worker,reader,done=0,view,stop=false
+function paint(d){
+ const {W,Y,pixels}=d
+ canvas.width=W;canvas.height=Y
+ const sorted=Array.from(pixels).filter((v,i)=>i%31===0).sort((a,b)=>a-b)
+ const low=sorted[Math.floor(sorted.length*.15)],scale=Math.max(.00001,sorted[Math.floor(sorted.length*.8)]-low)
+ const img=ctx.createImageData(W,Y)
+ pixels.forEach((v,i)=>{
+ const n=Math.asinh(Math.max(0,v-low)/scale)*34
+ img.data.set([n+4,n+8,n+15,255],4*i)
+ })
+ ctx.putImageData(img,0,0)
+}
+
+const preview = new Uint16Array(512*512)
+for(let i=0;i<preview.length;i++){
+ const x=i%512,y=Math.floor(i/512)
+ const star=Math.random()<.004?Math.random()*1800:0
+ preview[i]=100+Math.random()*5+star+(Math.abs(y+.64*x-428)<1?540:0)
+}
+paint({W:512,Y:512,pixels:preview})
+get('hero').style.backgroundImage='linear-gradient(90deg,#0b1729 28%,transparent),url('+canvas.toDataURL()+')'
+function skyPosition(h,d,[x,y]){
+ if(!h.CTYPE1?.startsWith('RA---TAN')||!h.CTYPE2?.startsWith('DEC--TAN'))return
+ const u=(x+.5)*d.step+.5-h.CRPIX1,v=(d.Y-y-.5)*d.step+.5-h.CRPIX2
+ function correction(k){
+ let sum=0
+ for(let i=0;i<=Math.min(12,+h[k+'_ORDER']);i++)for(let j=0;j<=h[k+'_ORDER']-i&&j<=12;j++)sum+=Number(h[k+'_'+i+'_'+j]||0)*u**i*v**j
+ return sum
+ }
+ const a=u+correction('A'),b=v+correction('B'),rad=Math.PI/180
+ const X=(h.CD1_1*a+h.CD1_2*b)*rad,Y=(h.CD2_1*a+h.CD2_2*b)*rad,dec=h.CRVAL2*rad
+ const z=Math.cos(dec)-Y*Math.sin(dec)
+ const pair=[(+h.CRVAL1+Math.atan2(X,z)/rad+360)%360,Math.atan2(Math.sin(dec)+Y*Math.cos(dec),Math.hypot(z,X))/rad]
+ if(pair.every(Number.isFinite))return pair
+}
+function visible(){return rows.filter(r=>get('filter').selectedIndex===1?r.trails.length:get('filter').selectedIndex===2?r.error:true)}
+function refresh(){
+ get('count').textContent=done+' / '+rows.length+' scanned   ·   '+rows.filter(r=>r.trails.length).length+' with trails   ·   '+rows.filter(r=>r.error).length+' skipped'
+ get('bar').value=done
+ const list=get('list'),offset=list.scrollTop
+ list.replaceChildren()
+ for(const r of visible()){
+ const btn=document.createElement('button')
+ btn.textContent=(r.error?'⚠ ':r.trails.length?'● ':'')+(r.h?.OBJECT||'Frame')+'  #'+r.num+'  '+(r.h?.['DATE-OBS']?.slice(11,19)||'')
+ btn.title=r.name;btn.className=r===current?'active':''
+ btn.onclick=()=>openFrame(r)
+ list.append(btn)
+ }
+ list.scrollTop=offset
+ if(!list.children.length)list.textContent='No matching frames'
+}
+function openFrame(row){
+ if(!row)return
+ reader?.terminate()
+ current=row;selected=0;points=null;view=null
+ get('file').textContent=row.name
+ get('title').textContent=(row.h?.OBJECT||'Frame')+' #'+row.num
+ for(const [k,key] of [['lat','SITELAT'],['lon','SITELONG']])get(k).value=row.h?.[key]?Number(row.h[key]).toFixed(1):''
+ refresh();render()
+ if(row.error)return
+
+ reader=new Worker(workerURL)
+ reader.onmessage=({data})=>{
+ if(current!==row)return
+ view=data.d;row.error=data.error;render();reader.terminate()
+ }
+ reader.postMessage({file:row.file,stage:'show'})
+}
+function link(parent,title,url){
+ const a=document.createElement('a');a.textContent=title+' ↗';a.href=url;a.target='_blank';a.rel='noopener noreferrer';get(parent).append(a)
+}
+function lookup(){
+ const box=get('links');box.replaceChildren()
+ const trail=current.trails[selected],h=current.h
+ if(!view||!trail||h.OBJECT==='Simulation')return
+ const pos=trail.ends.map(p=>skyPosition(h,view,p))
+ if(!pos.every(Boolean)){box.textContent='Requires a TAN or TAN-SIP plate solution with a CD matrix.';return}
+ const p=document.createElement('p')
+ p.textContent='RA / Dec in degrees • '+pos.map(pair=>pair.map(v=>v.toFixed(4)).join(', ')).join(' → ')
+ box.append(p)
+ const lat=get('lat').valueAsNumber,lon=get('lon').valueAsNumber
+ const start=Date.parse(h['DATE-OBS']?.replace(/Z$/,'')+'Z')
+ if(!(Math.abs(lat)<=90&&Math.abs(lon)<=180&&Number.isFinite(start)&&h.EXPTIME>0))return
+ const mid=skyPosition(h,view,trail.ends[0].map((v,i)=>(v+trail.ends[1][i])/2))
+ if(!mid)return
+ const date=new Date(start+500*h.EXPTIME)
+ const time=date.toISOString().slice(0,19).replace('T',' ').replaceAll('-',' ')
+ const q=new URLSearchParams({radius:4,time,lat:(lat<0?'S ':'N ')+Math.abs(lat),lon:(lon<0?'W ':'E ')+Math.abs(lon),ra:mid[0].toFixed(5),dec:mid[1].toFixed(5)})
+ link('links','Check midpoint on Project Pluto','https://projectpluto.com/cgi-bin/sat_id/sat_id3?'+q)
+}
+function render(){
+ const r=current,t=r.trails[selected],info=get('info')
+ info.replaceChildren()
+ canvas.hidden=!view
+ get('site').hidden=!view||!t||r.h.OBJECT==='Simulation'
+ get('mark').disabled=!view;get('remove').disabled=!t
+ get('mark').textContent=points?'Cancel':'Mark trail'
+ get('help').textContent=points?(points.length?'Click the other end.':'Click one end of the streak.'):r.error||(!view?'Loading…':(r.h['DATE-OBS']||'Time unavailable')+' UTC  ·  '+(r.h.EXPTIME||'?')+' s')
+ if(!view)return
+ paint(view)
+ r.trails.forEach(({ends},i)=>{
+ const btn=document.createElement('button')
+ btn.textContent='Trail '+(i+1);btn.className=i===selected?'active':''
+ btn.onclick=()=>{selected=i;render()};info.append(btn)
+ if(!get('overlay').checked)return
+ ctx.strokeStyle=i===selected?'#65ffda':'#ffbf70';ctx.lineWidth=1.4;ctx.beginPath()
+ ctx.moveTo(...ends[0]);ctx.lineTo(...ends[1]);ctx.stroke()
+ })
+ if(points?.length){ctx.fillStyle='#ffe191';ctx.fillRect(points[0][0]-2,points[0][1]-2,5,5)}
+ const heading=document.createElement('h2')
+ heading.textContent=t?.source||(r.scanned?'No trails flagged':'Awaiting scan')
+ info.append(heading)
+ lookup()
+}
+function start(files){
+ const valid=files.filter(f=>/\.(fit|fits|fts)$/i.test(f.name))
+ if(!valid.length){get('status').textContent='Choose a folder with FITS images.';return}
+ if(rows.length&&!confirm('Replace this session and clear its review?'))return
+ worker?.terminate();reader?.terminate()
+ get('status').textContent='';get('hero').hidden=true;get('work').hidden=false
+ get('filter').selectedIndex=0;get('stop').hidden=false
+ rows=valid.map((f,i)=>({file:f,name:f.name,num:f.name.match(/(\d+)\.[^.]+$/)?.[1]||i+1,trails:[]}))
+ done=0;stop=false;get('bar').max=rows.length
+ get('count').textContent='Reading headers…';get('bar').value=0
+ current=null;view=null;canvas.hidden=true
+ for(const id of ['info','title','help','file','list'])get(id).replaceChildren()
+ get('site').hidden=true;get('remove').disabled=get('mark').disabled=true
+ worker=new Worker(workerURL)
+ let stage='header',index=0
+ function advance(){
+ if(stop){worker.terminate();get('stop').hidden=true;refresh();return}
+ if(index===rows.length&&stage==='header'){
+ rows.sort((a,b)=>(a.h?.['DATE-OBS']||'~').localeCompare(b.h?.['DATE-OBS']||'~'))
+ stage='scan';index=0;openFrame(rows[0])
+ }
+ while(index<rows.length&&rows[index].error){index++;done++}
+ if(index===rows.length){get('stop').hidden=true;worker.terminate();refresh();return}
+ worker.postMessage({stage,index,file:rows[index].file})
+ }
+ worker.onmessage=({data})=>{
+ if(stop){advance();return}
+ const row=rows[index]
+ if(data.error)row.error=data.error
+ if(stage==='header'){
+ row.h=data.h
+ get('count').textContent='Reading headers '+(index+1)+' / '+rows.length
+ }else{
+ row.scanned=true;done++
+ if(!row.error){
+ row.trails.push(...data.lines.map(ends=>({ends,source:'Detected streak'})))
+
+ }
+ if(current===row)render()
+ if(done%5===0||row.trails.length)refresh()
+ get('bar').value=done
+ }
+ index++;advance()
+ }
+ worker.onerror=()=>{get('status').textContent='Scan interrupted. Try a smaller folder in Chrome.';worker.terminate()}
+ advance()
+}
+for(const key of ['files','folder'])get(key).onchange=e=>{start([...e.target.files]);e.target.value=''}
+get('sample').onclick=()=>start([1,2,3].map(sampleFile))
+get('stop').onclick=()=>{stop=true;if(!current){rows=rows.filter(r=>r.h||r.error);if(rows.length)openFrame(rows[0]);else get('work').hidden=true;}get('status').textContent='Scan stopped. Unprocessed frames remain available for inspection.'}
+get('filter').onchange=()=>{refresh();if(!visible().includes(current))openFrame(visible()[0])}
+get('prev').onclick=()=>openFrame(visible()[visible().indexOf(current)-1])
+get('next').onclick=()=>openFrame(visible()[visible().indexOf(current)+1])
+get('overlay').onchange=()=>{if(current)render()}
+get('lat').oninput=get('lon').oninput=lookup
+get('mark').onclick=()=>{points=points?null:[];render()}
+canvas.onclick=e=>{
+ if(!points)return
+ const rect=canvas.getBoundingClientRect()
+ points.push([e.offsetX*canvas.width/rect.width,e.offsetY*canvas.height/rect.height])
+ if(points.length===2){
+ selected=current.trails.push({ends:points,source:'Manual trace'})-1
+ points=null;get('overlay').checked=true;refresh()
+ }
+ render()
+}
+get('remove').onclick=()=>{current.trails.splice(selected,1);selected=0;refresh();render()}
+get('save').onclick=()=>{
+ const a=document.createElement('a')
+ const data=rows.map(r=>({file:r.name,utc:r.h?.['DATE-OBS'],seconds:r.h?.EXPTIME,error:r.error,scanned:!!r.scanned,trails:r.trails.map(t=>{
+ const step=r.step||Math.max(1,Math.ceil(Math.max(r.h.NAXIS1,r.h.NAXIS2)/600),Math.round(Math.max(r.h.NAXIS1,r.h.NAXIS2)/512)),Y=r.Y||Math.floor(r.h.NAXIS2/step)
+ return {source:t.source,fitsPixels:t.ends.map(([x,y])=>[(x+.5)*step+.5,(Y-y-.5)*step+.5]),raDecDegrees:t.ends.map(p=>skyPosition(r.h,{step,Y},p))}
+ })}))
+ a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.download='Trail-Finder-Session.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+}
+</script></html>
