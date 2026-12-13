@@ -2,7 +2,7 @@
 <style>
 *{box-sizing:border-box}body{background:#070e19;color:#eef6ff;font:15px system-ui;margin:0}main{max-width:1280px;margin:auto;padding:24px}header,nav,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{padding-bottom:22px;border-bottom:1px solid #233041}b{font-size:21px;letter-spacing:-.7px}em{color:#65e6cd;font-style:normal}small,label,p{color:#a5b8cc;line-height:1.6}button,select,a{border:1px solid #2b4055;background:#122035;color:#e3f2ff;border-radius:9px;padding:10px 14px;font:inherit;cursor:pointer;text-decoration:none}button:hover,a:hover,.active{border-color:#65e6cd;color:#65e6cd}button:disabled{opacity:.45}button.primary{background:#75ead0;color:#052220;font-weight:650}section{background:#0c1727;border:1px solid #213249;border-radius:15px;padding:18px;min-width:0}#hero{padding:70px 6%;margin-top:32px;background:linear-gradient(90deg,#0b1729 25%,transparent),#09121f center right/auto 100% no-repeat}h1{font-size:clamp(36px,5vw,68px);line-height:1.04;letter-spacing:-.05em;margin:18px 0}h2{letter-spacing:-.04em;margin:12px 0}#grid{display:grid;grid-template-columns:240px 1fr 300px;gap:14px}#list{max-height:61vh;overflow:auto;margin-top:12px}#list button{width:100%;text-align:left;margin:3px 0;font-size:13px}canvas{width:100%;display:block;border-radius:9px;margin:12px auto;cursor:crosshair}#stats{margin:20px 0;font-size:16px}progress{accent-color:#65e6cd;width:100%}#info a{display:block;margin:8px 0;color:#7cead6}#file{overflow-wrap:anywhere}input[type=number]{width:88px;background:#08121f;border:1px solid #354760;color:white;padding:7px}#hero p{max-width:410px}#actions{margin-left:auto}#info button{margin:3px} @media(max-width:900px){#grid{grid-template-columns:1fr}#list{max-height:150px}#actions{margin:0}main{padding:12px}}
 </style>
-<main><header><svg width="44" height="40" viewBox="0 0 44 40" fill="none" stroke="#75ead0" stroke-width="1.7"><circle cx="22" cy="20" r="13"/><ellipse cx="22" cy="20" rx="22" ry="5" transform="rotate(-32 22 20)"/><circle cx="38" cy="9" r="2" fill="#75ead0"/></svg><b>Trail Finder</b><small>Local preview · 0.5</small><nav id="actions"><button id="sample">Try sample</button><button onclick="get('files').click()">Select files</button><button class="primary" onclick="get('folder').click()">Open folder</button></nav></header>
+<main><header><svg width="44" height="40" viewBox="0 0 44 40" fill="none" stroke="#75ead0" stroke-width="1.7"><circle cx="22" cy="20" r="13"/><ellipse cx="22" cy="20" rx="22" ry="5" transform="rotate(-32 22 20)"/><circle cx="38" cy="9" r="2" fill="#75ead0"/></svg><b>Trail Finder</b><small>Local preview · 0.6</small><nav id="actions"><button id="sample">Try sample</button><button onclick="get('files').click()">Select files</button><button class="primary" onclick="get('folder').click()">Open folder</button></nav></header>
 <input id="folder" type=file webkitdirectory multiple hidden><input id="files" type=file multiple accept=".fit,.fits,.fts" hidden>
 <section id="setup" style="margin:18px 0"><div id="automatic"><em>Local satellite matching</em> · After site confirmation, GitHub receives the UTC date for catalog downloads. Images and precise coordinates stay here.<br><label><input type="checkbox" id="planes"> Include aircraft from ADSB.lol</label><br><small>Optional historical replay uses GitHub archive downloads of up to 1 GB per searched interval. Data is cached on this Mac. <a style="padding:0" href="https://www.adsb.lol/docs/open-data/historical" target="_blank" rel="noreferrer">ADSB.lol · ODbL</a></small></div><div id="offline">For automatic identification, double-click <b>Start Trail Finder.command</b> in this folder. This offline window can scan images and use a dated TLE file.</div></section><section id="hero"><em>DEEP SKY JOSH &nbsp; / &nbsp; TRAIL FINDER</em><h1>What crossed<br>your frame?</h1><p>Open a folder of FITS lights to scan for trails. Review each detection against the stars and compare predicted satellite paths from your observing site.</p><button class=primary onclick="get('folder').click()">Choose folder &amp; analyze</button> <button onclick="get('sample').click()">Scan simulated frames</button><p><small>Images stay on your computer. Opening a new session clears your review. Export your results first.</small></p></section>
 <div id="status" role=status></div><div id="work" hidden><div class=row id=stats><span id=count></span><button id=stop>Stop scan</button><button id=save style="margin-left:auto">Export JSON</button><progress id=bar></progress></div>
@@ -12,7 +12,7 @@
 <label><input type=checkbox id=remember> Remember this site locally</label> <button id=forget>Forget site</button>
 <small>West and south are negative. Unknown elevation defaults to 0 m. Saved sites apply automatically only to matching headers.</small></section>
 <section style="margin-bottom:12px">
-<nav><b>Identification</b><button id=archive>Use automatic catalog</button><button id=loadTLE onclick="get('catalog').click()">Load TLE catalog</button><input hidden type=file id=catalog><button id=off>Off</button><em id=catalogStatus></em></nav><small id=guide></small></section><div id=grid><section><select id=filter><option>All frames</option><option>With trails</option><option>Skipped</option><option>Candidates</option></select><div id=list></div></section>
+<nav><b>Identification</b><button id=archive>Use automatic catalog</button><button id=loadTLE onclick="get('catalog').click()">Load TLE catalog</button><input hidden type=file id=catalog><button id=off>Off</button><em id=catalogStatus></em></nav><small id=guide></small><nav id=passes></nav></section><div id=grid><section><select id=filter><option>All frames</option><option>With trails</option><option>Skipped</option><option>Candidates</option></select><div id=list></div></section>
 <section><div class=row><b id=title></b><label style="margin-left:auto"><input type=checkbox id=overlay checked> Trails</label></div><canvas id=sky></canvas><div class=row><button id=prev>←</button><button id=next>→</button><button id=mark>Mark trail</button><button id=remove>Dismiss</button></div><p id=help></p><small id=file></small></section>
 <section><em>TRAIL REVIEW</em><div id=info></div><div id=site><small>Optional reference · Opening Project Pluto shares the site rounded to 0.1°, time and sky position. It does not affect rankings.</small><div id=links></div></div></section></div><p>Export before switching sessions or closing this tab. Automatic detections are provisional. Use Mark trail to add missed streaks.</p></div></main>
 <script id=orbit type=text/plain>/* satellite.js 6.0.1
@@ -136,8 +136,62 @@ function nearby(g,lat,lon,height){
  }
  return results
 }
+function slowTracks({frames,lat,lon,height}){
+ const observer=satellite.geodeticToEcf({latitude:lat*rad,longitude:lon*rad,height:height/1000})
+ const slow=catalog.filter(r=>r.sat.no>.0035&&r.sat.no<.0053)
+ const groups=new Map(),tracks=[]
+ for(const f of frames){
+  const {time,center,matrix,points,w,h}=f
+  const [a,b,c,d]=matrix,det=a*d-b*c
+  if(!det)continue
+  const nearest=new Map()
+  for(const r of slow){
+   const age=Math.abs(r.epoch-time)/86400000
+   if(age<=7&&age<(nearest.get(r.id)?.age??Infinity))nearest.set(r.id,{r,age})
+  }
+  for(const {r,age} of nearest.values()){
+   const p=direction(r.sat,observer,time)
+   if(!p||Math.abs(p[1]-center[1])>10)continue
+   const u=(p[0]-center[0]+540)%360-180,v=p[1]-center[1]
+   const x=w/2+(u*d-v*c)/det,y=h/2+(a*v-b*u)/det
+   if(!(x>=0&&x<w&&y>=0&&y<h))continue
+   let best=6,hit
+   for(let k=0;k<points.length;k+=2){
+    const dx=points[k]-x,dy=points[k+1]-y,dist=Math.hypot(dx,dy)
+    if(dist<best){hit={dx,dy,dist};best=dist}
+   }
+   if(!hit)continue
+   const key=r.id+'|'+f.target
+   if(!groups.has(key))groups.set(key,[])
+   groups.get(key).push({...hit,x,y,time,index:f.index,id:r.id,name:r.name,ageDays:+age.toFixed(2)})
+  }
+ }
+ function finish(seq){
+  if(seq.length<5)return
+  const median=k=>seq.map(s=>s[k]).sort((a,b)=>a-b)[seq.length>>1]
+  const mx=median('dx'),my=median('dy')
+  const hits=seq.filter(s=>Math.hypot(s.dx-mx,s.dy-my)<2.6)
+  if(hits.length<5)return
+  const start=hits[0],end=hits[hits.length-1]
+  if(hits.length<.55*(end.index-start.index+1)||Math.hypot(start.x-end.x,start.y-end.y)<20)return
+  const rms=Math.sqrt(hits.reduce((z,s)=>z+(s.dx-mx)**2+(s.dy-my)**2,0)/hits.length)
+  if(rms>1.7)return
+  tracks.push({hits,rms:+rms.toFixed(2)})
+ }
+ for(const seq of groups.values()){
+  let part=[]
+  for(const s of seq){
+   const last=part[part.length-1]
+   if(last&&(s.index-last.index>3||s.time-last.time>100000)){finish(part);part=[]}
+   part.push(s)
+  }
+  finish(part)
+ }
+ return tracks
+}
 onmessage=({data})=>{
  try{
+  if(data.frames)return postMessage({tracks:slowTracks(data)})
   if(data.text!==undefined){
    catalog=loadCatalog(data.text)
    postMessage({count:catalog.length})
@@ -204,6 +258,22 @@ function register(a,b){
  if(matches.length<24)return
  return [dx,dy]
 }
+function movingPixels(d,ref,shift){
+ if(!shift||!ref)return []
+ const {pixels:p,W,Y}=d,[dx,dy]=shift
+ const diff=i=>p[i]-ref.pixels[i+dx+dy*W]
+ const samples=[]
+ for(let i=0;i<p.length;i+=61)if(Number.isFinite(diff(i)))samples.push(diff(i))
+ samples.sort((a,b)=>a-b)
+ const mid=samples[samples.length>>1],threshold=mid+7*Math.max(1,samples[Math.floor(samples.length*.84)]-mid)
+ const peaks=[]
+ for(let y=1;y<Y-1;y++)for(let x=1;x<W-1;x++){
+  if(x+dx<0||x+dx>=W||y+dy<0||y+dy>=Y)continue
+  const i=y*W+x,v=diff(i)
+  if(v>threshold&&v>=diff(i+1)&&v>diff(i-1)&&v>=diff(i+W)&&v>diff(i-W))peaks.push([x,y,v])
+ }
+ return new Uint16Array(peaks.sort((a,b)=>b[2]-a[2]).slice(0,2500).flatMap(([x,y])=>[x,y]))
+}
 function alignedScan(d,ref){
  const shift=ref&&register(stars(d),stars(ref))
  if(!shift)return {lines:detect(d)}
@@ -241,7 +311,7 @@ function alignedScan(d,ref){
   return ridge.length>=span*.8&&positive>=.65
 
  })
- return {lines,shift,step:d.step}
+ return {lines,shift,step:d.step,motion:movingPixels(d,ref,shift)}
 
 }
 
@@ -439,7 +509,38 @@ let matcher,mode='',generation=0,busy=false
 const localServer=location.hostname==='127.0.0.1'
 get('automatic').hidden=!localServer;get('offline').hidden=localServer
 get('archive').hidden=!localServer
+let tracked=false,playing=null,timer
+function halt(){clearTimeout(timer);playing=null}
+function advanceTrack(){
+ if(!playing)return
+ const seq=rows.filter(r=>r.trails.some(t=>t.track===playing))
+ const next=seq[seq.indexOf(current)+1]
+ if(!next){halt();render();return}
+ openFrame(next,next.trails.findIndex(t=>t.track===playing))
+}
+function trackFrame(r,index){
+ if(!r.motion?.length||!r.h.CD1_1)return []
+ const h=r.h,step=r.step,w=Math.floor(h.NAXIS1/step),Y=Math.floor(h.NAXIS2/step)
+ const time=Date.parse(h['DATE-OBS']?.replace(/Z$/,'')+'Z')+500*h.EXPTIME
+ const sky=(x,y)=>skyPosition(h,{step,Y},[w/2+x,Y/2+y])
+ const center=sky(0,0),x=sky(1,0),y=sky(0,1)
+ if(!center||!x||!y||!Number.isFinite(time))return []
+ const delta=p=>[(p[0]-center[0]+540)%360-180,p[1]-center[1]]
+ return [{index,target:h.OBJECT,time,center,w,h:Y,matrix:[...delta(x),...delta(y)],points:r.motion}]
+}
+function addTracks(tracks){
+ for(const {hits,rms} of tracks){
+  const track=hits[0].id+'-'+hits[0].index
+  for(const s of hits){
+   const r=rows[s.index],x=s.x+s.dx,y=s.y+s.dy
+   const item={name:s.name,id:s.id,ageDays:s.ageDays,predicted:[s.x,s.y],offset:+s.dist.toFixed(2),rms,count:hits.length}
+   r.trails.push({track,ends:[[x,y],[x,y]],source:'Multi-frame motion',result:{source:'Local SGP4',candidates:[item]}})
+  }
+ }
+ selectResults();refresh();if(current)render()
+}
 function resetMatching(){
+ halt();tracked=false;for(const r of rows)r.trails=r.trails.filter(t=>!t.track);if(current&&!current.trails[selected])selected=0
  generation++
  matcher?.terminate()
  matcher=null
@@ -603,8 +704,19 @@ else{
    refresh()
   }
  }
- busy=false
- get('catalogStatus').textContent='Review · '+rows.flatMap(r=>r.trails).filter(t=>t.result?.candidates?.length||t.result?.flights?.length).length+' trails with candidates · '+rows.flatMap(r=>r.trails).filter(t=>t.result?.error).length+' satellite checks unavailable'
+if(scanComplete&&!tracked&&mode==='Local SGP4'&&!stop){
+ tracked=true
+ get('catalogStatus').textContent='Checking slow satellite tracks…'
+ const data=await new Promise(resolve=>{
+  matcher.onmessage=e=>resolve(e.data)
+  matcher.postMessage({frames:rows.flatMap(trackFrame),...confirmed})
+ })
+ if(token!==generation)return
+ if(data.error)get('guide').textContent+=' · Motion search failed: '+data.error
+ else addTracks(data.tracks)
+}
+busy=false
+get('catalogStatus').textContent='Review · '+rows.flatMap(r=>r.trails).filter(t=>t.result?.candidates?.length||t.result?.flights?.length).length+' trails with candidates · '+rows.flatMap(r=>r.trails).filter(t=>t.result?.error).length+' satellite checks unavailable'
  if(rows.some(r=>r.trails.some(t=>!t.result)))schedule()
 }
 function showMatches(t,info){
@@ -622,7 +734,21 @@ function showMatches(t,info){
  for(const item of result?.candidates||[]){
   link('info',item.name+' · NORAD '+item.id,'https://www.n2yo.com/satellite/?s='+encodeURIComponent(item.id))
   const detail=document.createElement('p')
-  const i=rows.indexOf(current)
+  if(t.track){
+ detail.textContent=item.count+' matching exposures · '+item.offset+' px from prediction · '+item.rms+' px scatter · orbit age '+item.ageDays+' d'
+ info.append(detail)
+ const btn=document.createElement('button')
+ btn.textContent=playing?'Pause track':'Play track'
+ btn.onclick=()=>{
+  if(playing){halt();render();return}
+  playing=t.track;manualReview=true;get('overlay').checked=true
+  const first=rows.find(r=>r.trails.some(a=>a.track===playing))
+  openFrame(first,first.trails.findIndex(a=>a.track===playing))
+ }
+ info.append(btn)
+ continue
+}
+const i=rows.indexOf(current)
 const adjacent=[rows[i-1],rows[i+1]].filter(r=>r&&Math.abs(Date.parse(r.h?.['DATE-OBS'])-Date.parse(current.h['DATE-OBS']))<Math.max(120,+current.h.EXPTIME*2)*1000&&r.trails.some(t=>t.result?.candidates?.some(c=>c.id===item.id)))
 detail.textContent='Path fit '+item.score+'/100 (not a probability) · orbit age '+item.ageDays+' d'+(adjacent.length?' · Also possible in '+adjacent.map(r=>'#'+r.num).join(', '):'')+' · Cross-track offset ≤ '+item.error+'′ · angle difference '+item.angle+'°'+(item.gap?' · endpoint gap '+item.gap+'′':'')
   info.append(detail)
@@ -635,6 +761,20 @@ detail.textContent='Path fit '+item.score+'/100 (not a probability) · orbit age
 
 function visible(){return rows.filter(r=>get('filter').selectedIndex===1?r.trails.length:get('filter').selectedIndex===2?r.error:get('filter').selectedIndex===3?r.trails.some(t=>t.result?.candidates?.length||t.result?.flights?.length):true)}
 function refresh(){
+ const passes=get('passes'),seenTracks=new Set()
+ passes.replaceChildren()
+ for(const r of rows)for(const t of r.trails){
+  if(!t.track||seenTracks.has(t.track))continue
+  seenTracks.add(t.track)
+  const b=document.createElement('button')
+  b.textContent='▶ '+t.result.candidates[0].name+' · '+r.h['DATE-OBS'].slice(11,19)+' UTC'
+  b.onclick=()=>{
+   halt();manualReview=true;playing=t.track;get('overlay').checked=true
+   get('filter').selectedIndex=3;openFrame(r,r.trails.indexOf(t))
+  }
+  passes.append(b)
+ }
+
  get('count').textContent=done+' / '+rows.length+' scanned   ·   '+rows.filter(r=>r.trails.length).length+' with trails   ·   '+rows.filter(r=>r.error).length+' skipped'
  get('bar').value=done
  const list=get('list'),offset=list.scrollTop
@@ -663,7 +803,7 @@ function openFrame(row,trailIndex=0){
  reader=new Worker(workerURL)
  reader.onmessage=({data})=>{
  if(current!==row)return
- view=data.d;row.error=data.error;render();reader.terminate()
+ view=data.d;row.error=data.error;render();reader.terminate();if(playing)timer=setTimeout(advanceTrack,380)
  }
  reader.postMessage({file:row.file,stage:'show'})
 }
@@ -709,6 +849,12 @@ function render(){
  ctx.strokeStyle=i===selected?'#65ffda':'#ffbf70';ctx.lineWidth=1.4;ctx.beginPath()
  ctx.moveTo(...ends[0]);ctx.lineTo(...ends[1]);ctx.stroke()
  })
+if(t?.track&&get('overlay').checked){
+ const [x,y]=t.ends[0],[u,v]=t.result.candidates[0].predicted
+ ctx.save();ctx.strokeStyle='#65ffda';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(x,y,9,0,Math.PI*2);ctx.stroke()
+ ctx.strokeStyle='#ff91ee';ctx.beginPath();ctx.moveTo(u-3,v);ctx.lineTo(u+3,v);ctx.moveTo(u,v-3);ctx.lineTo(u,v+3);ctx.stroke();ctx.restore()
+ get('help').textContent+=' · Green ring = observed peak · Pink cross = prediction'
+}
 const path=t?.result?.candidates?.[0]?.path
 if(path&&get('overlay').checked){
  const [x,y]=t.ends[0].map((v,i)=>(v+t.ends[1][i])/2)
@@ -751,7 +897,7 @@ function start(files,demo=false){
  stage='scan';index=0;openFrame(rows[0])
  }
  while(index<rows.length&&rows[index].error){index++;done++}
- if(index===rows.length){get('stop').hidden=true;worker.terminate();scanComplete=true;selectResults();refresh();return}
+ if(index===rows.length){get('stop').hidden=true;worker.terminate();scanComplete=true;selectResults();refresh();schedule();return}
  const refIndex=stage==='scan'?referenceFor(index):undefined
  rows[index].reference=refIndex
  worker.postMessage({stage,index,file:rows[index].file,ref:rows[refIndex]?.file})
@@ -773,7 +919,7 @@ function start(files,demo=false){
   row.h.CRPIX2=+ref.h.CRPIX2+data.step*data.shift[1]
   row.inferred=ref.num
  }
- row.trails.push(...data.lines.map(ends=>({ends,source:'Detected streak'})))
+ row.motion=data.motion;row.step=data.step;row.trails.push(...data.lines.map(ends=>({ends,source:'Detected streak'})))
 
  }
  if(current===row)render();schedule()
@@ -788,7 +934,7 @@ function start(files,demo=false){
 for(const key of ['files','folder'])get(key).onchange=e=>{start([...e.target.files]);e.target.value=''}
 get('sample').onclick=()=>start([1,2,3].map(sampleFile),true)
 get('stop').onclick=()=>{stop=true;if(!current){rows=rows.filter(r=>r.h||r.error);if(rows.length)openFrame(rows[0]);else get('work').hidden=true;}get('status').textContent='Scan stopped. Unprocessed frames remain available for inspection.'}
-get('grid').addEventListener('click',()=>{manualReview=true},true)
+get('grid').addEventListener('click',e=>{manualReview=true;if(e.target?.textContent!=='Pause track')halt()},true)
 get('filter').onchange=()=>{manualReview=true;refresh();if(!visible().includes(current))openFrame(visible()[0])}
 get('prev').onclick=()=>openFrame(visible()[visible().indexOf(current)-1])
 get('next').onclick=()=>openFrame(visible()[visible().indexOf(current)+1])
@@ -809,7 +955,7 @@ get('save').onclick=()=>{
  const a=document.createElement('a')
  const data=rows.map(r=>({file:r.name,alignedFrom:r.inferred,utc:r.h?.['DATE-OBS'],seconds:r.h?.EXPTIME,error:r.error,scanned:!!r.scanned,trails:r.trails.map(t=>{
  const step=r.step||Math.max(1,Math.ceil(Math.max(r.h.NAXIS1,r.h.NAXIS2)/600),Math.round(Math.max(r.h.NAXIS1,r.h.NAXIS2)/512)),Y=r.Y||Math.floor(r.h.NAXIS2/step)
- return {source:t.source,match:t.result,fitsPixels:t.ends.map(([x,y])=>[(x+.5)*step+.5,(Y-y-.5)*step+.5]),raDecDegrees:t.ends.map(p=>skyPosition(r.h,{step,Y},p))}
+ return {source:t.source,track:t.track,match:t.result,fitsPixels:t.ends.map(([x,y])=>[(x+.5)*step+.5,(Y-y-.5)*step+.5]),raDecDegrees:t.ends.map(p=>skyPosition(r.h,{step,Y},p))}
  })}))
  a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.download='Trail-Finder-Session.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
 }

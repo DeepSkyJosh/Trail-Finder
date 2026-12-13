@@ -1,4 +1,4 @@
-# Trail Finder 0.5 • Mac preview
+# Trail Finder 0.6 • Mac preview
 
 Scan a night of FITS images locally and review possible satellite and aircraft trails.
 
@@ -12,7 +12,14 @@ Scan a night of FITS images locally and review possible satellite and aircraft t
 
 **Try sample** scans three simulated frames. Frame two contains the test line. The simulation has no real sky position.
 
+## Slow satellite passes
+
+After the scan finishes, look under Identification for a ▶ button with a satellite name and UTC time. Select it to play the pass in capture order, including across exposure changes. A green ring marks the measured peak and a pink cross marks the prediction. Pause in Trail Review or select another frame. Playback uses a constant delay, not real time.
+
+This experimental search uses the confirmed site and local catalog to check objects with orbital periods near one day. It looks for changing pixels in registered images with a sky solution, including inferred solutions. At least five consistent detections spanning 20 preview pixels are required. Offsets and scatter are measured in preview pixels. Scatter describes consistency after accounting for a common displacement. A nearby star, poor registration or inaccurate orbit can still produce a misleading match. The ordinary long-streak search runs separately.
+
 ## Privacy and downloads
+
 
 - Images stay on the computer. The Mac launcher serves the app only on the loopback interface. The helper requests a historical [CelesTrak catalog mirror](https://github.com/caelo-works/tle-mirror) from GitHub by UTC day, verifies its SHA-256 manifest and caches it in ~/Library/Caches/TrailFinder. The optional saved site is stored there as observatory.json, or in browser storage in standalone mode. Project Pluto only receives the rounded site (0.1°), time and sky position if you open the reference link. No result from it changes the score. Open **Trail-Finder.html** directly for offline use. Confirm the site and choose **Load TLE catalog** with a plain text two-line or three-line catalog near the observation date. This also works if the archive lacks coverage or GitHub rate limits requests. The embedded satellite.js 6.0.1 library includes its MIT notice.
 - Aircraft matching is experimental. It downloads worldwide ADS-B replay data from GitHub by UTC date and half-hour interval. The date is sent to the archive. Site filtering happens locally. Finding one interval can require up to 1 GB of range downloads, with additional disk space for extracted data. Adjacent intervals may be needed. Files persist under ~/Library/Caches/TrailFinder and may be removed after quitting. Use an unmetered connection. Recent or incomplete days may be unavailable.
